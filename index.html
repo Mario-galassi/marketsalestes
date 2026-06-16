@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DA Valores · Panel Institucionales 360°</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg:#0a0e14;--panel:#11161f;--panel2:#0d1219;--border:#1e2733;
+  --txt:#e6edf3;--muted:#7d8794;--dim:#4a5563;
+  --amber:#ffb000;--amber2:#ff8c00;--green:#26d07c;--red:#ff4d4d;
+  --blue:#3b9eff;--purple:#a78bfa;--grid:#161c26;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--txt);font-family:'SF Mono',Menlo,Consolas,monospace;font-size:13px;line-height:1.4}
+.wrap{max-width:1320px;margin:0 auto;padding:18px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:14px;margin-bottom:16px;flex-wrap:wrap;gap:10px}
+.brand{display:flex;align-items:baseline;gap:10px}
+.brand h1{font-size:17px;font-weight:700;letter-spacing:.5px}
+.brand .tk{color:var(--amber);font-weight:700}
+.brand .sub{color:var(--muted);font-size:11px}
+.asof{color:var(--muted);font-size:11px;text-align:right}
+.asof b{color:var(--green)}
+nav{display:flex;gap:4px;margin-bottom:16px;flex-wrap:wrap}
+nav button{background:var(--panel);color:var(--muted);border:1px solid var(--border);padding:8px 14px;cursor:pointer;font-family:inherit;font-size:12px;border-radius:5px;transition:.15s}
+nav button:hover{color:var(--txt);border-color:var(--dim)}
+nav button.active{background:var(--amber);color:#0a0e14;border-color:var(--amber);font-weight:700}
+.view{display:none}.view.active{display:block}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-bottom:18px}
+.kpi{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px 16px;position:relative;overflow:hidden}
+.kpi::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--amber)}
+.kpi.g::before{background:var(--green)}.kpi.b::before{background:var(--blue)}.kpi.p::before{background:var(--purple)}
+.kpi .lbl{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.8px;margin-bottom:6px}
+.kpi .val{font-size:22px;font-weight:700}
+.kpi .delta{font-size:11px;margin-top:4px}
+.up{color:var(--green)}.down{color:var(--red)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.grid3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}
+@media(max-width:900px){.grid2,.grid3{grid-template-columns:1fr}}
+.card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px;margin-bottom:14px}
+.card h3{font-size:12px;text-transform:uppercase;letter-spacing:.8px;color:var(--amber);margin-bottom:12px;font-weight:700}
+.card h3 .note{color:var(--dim);text-transform:none;letter-spacing:0;font-weight:400;font-size:10px}
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:right;color:var(--muted);font-weight:600;padding:7px 9px;border-bottom:1px solid var(--border);font-size:10px;text-transform:uppercase;letter-spacing:.5px;cursor:pointer;user-select:none;white-space:nowrap}
+th:first-child{text-align:left}
+th:hover{color:var(--amber)}
+td{text-align:right;padding:7px 9px;border-bottom:1px solid var(--grid)}
+td:first-child{text-align:left;color:var(--txt)}
+tbody tr:hover{background:var(--panel2)}
+.num{font-variant-numeric:tabular-nums}
+.bar-cell{position:relative}
+.bar-bg{position:absolute;left:0;top:0;bottom:0;background:rgba(255,176,0,.12);z-index:0}
+.bar-cell span{position:relative;z-index:1}
+svg{display:block;width:100%}
+.legend{display:flex;gap:16px;flex-wrap:wrap;margin-top:8px;font-size:11px;color:var(--muted)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px;vertical-align:middle}
+select{background:var(--panel2);color:var(--txt);border:1px solid var(--border);padding:9px 12px;font-family:inherit;font-size:13px;border-radius:6px;width:100%;max-width:420px}
+.pill{display:inline-block;padding:2px 8px;border-radius:4px;font-size:10px;font-weight:700}
+.pill.si{background:rgba(38,208,124,.15);color:var(--green)}
+.pill.no{background:rgba(125,135,148,.15);color:var(--muted)}
+.fichaGrid{display:grid;grid-template-columns:1.2fr 1fr;gap:14px}
+@media(max-width:900px){.fichaGrid{grid-template-columns:1fr}}
+.mini{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--grid)}
+.mini .k{color:var(--muted)}.mini .v{font-weight:700}
+.tag{font-size:9px;padding:1px 6px;border-radius:3px;background:var(--grid);color:var(--muted);margin-left:6px}
+.foot{color:var(--dim);font-size:10px;text-align:center;margin-top:20px;padding-top:14px;border-top:1px solid var(--border);line-height:1.7}
+.empty{color:var(--dim);padding:20px;text-align:center}
+.scroll{max-height:420px;overflow-y:auto}
+.scroll::-webkit-scrollbar{width:8px}.scroll::-webkit-scrollbar-thumb{background:var(--border);border-radius:4px}
+.notes{font-size:11px;color:var(--muted);max-width:340px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.btn{background:var(--amber);color:#0a0e14;border:none;padding:9px 16px;border-radius:6px;font-family:inherit;font-size:12px;font-weight:700;cursor:pointer;transition:.15s}
+.btn:hover{background:var(--amber2)}
+.btn:disabled{background:var(--border);color:var(--dim);cursor:not-allowed}
+.btn.ghost{background:transparent;color:var(--txt);border:1px solid var(--border)}
+.btn.ghost:hover{border-color:var(--dim)}
+.btn.danger{color:var(--red);border-color:rgba(255,77,77,.3)}
+.btn.danger:hover{background:rgba(255,77,77,.1)}
+#drop.over{border-color:var(--amber);background:rgba(255,176,0,.05)}
+.logrow{padding:4px 0;display:flex;gap:8px;align-items:center}
+.logrow .ok{color:var(--green)}.logrow .err{color:var(--red)}.logrow .wait{color:var(--amber)}
+.flag{display:inline-block;width:7px;height:7px;border-radius:50%;flex-shrink:0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <div class="brand">
+    <span class="tk">DA</span>
+    <div>
+      <h1>Panel Institucionales 360°</h1>
+      <div class="sub">Valores Administrados · Aranceles · Posición Rofex · Pipeline Caución</div>
+    </div>
+  </div>
+  <div class="asof">Corte posiciones: <b>22/05/2026</b><br>FX ref: <b id="fxref"></b> · Moneda KPIs: <b>USD</b></div>
+</header>
+
+<nav>
+  <button class="active" data-v="overview">Overview</button>
+  <button data-v="ranking">Ranking Gerentes</button>
+  <button data-v="ficha">Ficha 360°</button>
+  <button data-v="caucion">Pipeline Caución</button>
+  <button data-v="rofex">Riesgo Rofex</button>
+  <button data-v="datos">⬆ Datos</button>
+</nav>
+
+<!-- OVERVIEW -->
+<section class="view active" id="overview">
+  <div class="kpis" id="kpis"></div>
+  <div class="grid2">
+    <div class="card">
+      <h3>Evolución VA total <span class="note">USD · jul-25 → may-26</span></h3>
+      <div id="vaChart"></div>
+    </div>
+    <div class="card">
+      <h3>Mix de arancel por producto <span class="note">Acum 2026</span></h3>
+      <div id="mixChart"></div>
+      <div class="legend">
+        <span><i style="background:var(--amber)"></i>Caución</span>
+        <span><i style="background:var(--blue)"></i>Futuros</span>
+        <span><i style="background:var(--purple)"></i>Acciones</span>
+      </div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3>Top 10 gerentes por arancel <span class="note">Acum 2026 · USD</span></h3><div id="topAr"></div></div>
+    <div class="card"><h3>Top 10 por Valores Administrados <span class="note">USD</span></h3><div id="topVa"></div></div>
+  </div>
+</section>
+
+<!-- RANKING -->
+<section class="view" id="ranking">
+  <div class="card">
+    <h3>Tabla maestra <span class="note">cruza los 4 archivos · click en encabezado para ordenar</span></h3>
+    <div class="scroll">
+    <table id="masterTbl">
+      <thead><tr>
+        <th data-k="gerente">Gerente</th>
+        <th data-k="va">VA USD</th>
+        <th data-k="ar_mes">Arancel mes</th>
+        <th data-k="ar_acum">Arancel acum</th>
+        <th data-k="part">Part %</th>
+        <th data-k="rofex">Pos. Rofex (ARS)</th>
+      </tr></thead>
+      <tbody></tbody>
+    </table>
+    </div>
+  </div>
+</section>
+
+<!-- FICHA -->
+<section class="view" id="ficha">
+  <div class="card">
+    <h3>Seleccionar gerente</h3>
+    <select id="gSel"></select>
+  </div>
+  <div id="fichaBody"></div>
+</section>
+
+<!-- CAUCION -->
+<section class="view" id="caucion">
+  <div class="kpis" id="cauKpis"></div>
+  <div class="card">
+    <h3>Upside potencial de captación <span class="note">Money Market ARS · AUM > $1bn · arancel incremental anualizado</span></h3>
+    <div id="cauChart"></div>
+    <div class="legend">
+      <span><i style="background:var(--green)"></i>5% upside</span>
+      <span><i style="background:var(--amber)"></i>10% upside</span>
+      <span><i style="background:var(--amber2)"></i>20% upside</span>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Detalle por fondo <span class="note">caución actual y status operativo con DA</span></h3>
+    <table id="cauTbl"><thead><tr>
+      <th>Fondo</th><th>Gerente</th><th>AUM (ARS bn)</th><th>% Caución</th><th>Caución (ARS bn)</th><th>Opera c/DA</th>
+    </tr></thead><tbody></tbody></table>
+  </div>
+</section>
+
+<!-- ROFEX -->
+<section class="view" id="rofex">
+  <div class="kpis" id="rofexKpis"></div>
+  <div class="card">
+    <h3>Posición neta por gerente <span class="note">futuros DLR · verde = largo / rojo = corto</span></h3>
+    <div id="rofexChart"></div>
+  </div>
+  <div class="card">
+    <h3>Matriz por vencimiento <span class="note">ARS · solo gerentes con posición</span></h3>
+    <div class="scroll">
+    <table id="rofexTbl"><thead><tr><th>Gerente</th></tr></thead><tbody></tbody></table>
+    </div>
+  </div>
+</section>
+
+<!-- DATOS -->
+<section class="view" id="datos">
+  <div class="grid2">
+    <div class="card">
+      <h3>Cargar archivos del mes <span class="note">arrastrá o seleccioná los .xlsx</span></h3>
+      <div id="drop" style="border:1.5px dashed var(--border);border-radius:8px;padding:24px;text-align:center;cursor:pointer;transition:.15s">
+        <div style="font-size:30px;color:var(--dim)">⬆</div>
+        <div style="color:var(--muted);margin-top:6px">Soltá aquí los archivos<br><span style="font-size:11px;color:var(--dim)">VA · Consolidado · Rofex · Cauciones — los detecta por contenido</span></div>
+        <input type="file" id="fileIn" multiple accept=".xlsx" style="display:none">
+      </div>
+      <div id="parseLog" style="margin-top:12px;font-size:11px"></div>
+      <div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">
+        <input id="cortLabel" placeholder="Etiqueta (ej: Jun-26)" style="background:var(--panel2);border:1px solid var(--border);color:var(--txt);padding:8px 10px;border-radius:6px;font-family:inherit;font-size:12px;flex:1;min-width:120px">
+        <button class="btn" id="btnCommit" disabled>Registrar corte ▸</button>
+      </div>
+    </div>
+    <div class="card">
+      <h3>Respaldo y restauración <span class="note">red de seguridad del historial</span></h3>
+      <p style="color:var(--muted);font-size:11px;line-height:1.7;margin-bottom:14px">El historial vive en este navegador (localStorage). Si cambiás de equipo, movés el archivo o limpiás caché, se pierde. Exportá un JSON cada tanto para no depender de eso.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn" id="btnExport">⬇ Exportar historial</button>
+        <button class="btn ghost" id="btnImport">⬆ Importar JSON</button>
+        <input type="file" id="importIn" accept=".json" style="display:none">
+      </div>
+      <div style="margin-top:14px">
+        <button class="btn ghost danger" id="btnReset">Reiniciar a datos base</button>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <h3>Historial de cortes registrados <span class="note">cada carga queda como snapshot</span></h3>
+    <table id="histTbl"><thead><tr>
+      <th>Corte</th><th>Registrado</th><th>VA total</th><th>Arancel acum</th><th>Gerentes</th><th>Rofex netas</th><th></th>
+    </tr></thead><tbody></tbody></table>
+    <div id="histEmpty" class="empty">Todavía no registraste cortes nuevos. El corte base está cargado como punto de partida.</div>
+  </div>
+</section>
+
+<div class="foot">
+  Construido a partir de 4 planillas internas · VA 2025-2026 · Informe Consolidado Institucionales · Posición Fondos Rofex Mayo 2026 · Escenarios Cauciones<br>
+  Vista integral · USD · Selección de gerente persistida localmente. Datos referenciales para uso interno DA Valores.
+</div>
+</div>
+
+<script>
+const SEED = {"va_evolucion": [{"mes": "Jul-25", "va": 142012.0}, {"mes": "Ago-25", "va": 112524.0}, {"mes": "Sep-25", "va": 200510.0}, {"mes": "Oct-25", "va": 355658.0}, {"mes": "Nov-25", "va": 337304.0}, {"mes": "Dic-25", "va": 292511.0}, {"mes": "Ene-26", "va": 418598.0}, {"mes": "Feb-26", "va": 394332.0}, {"mes": "Mar-26", "va": 429053.0}, {"mes": "Abr-26", "va": 411169.0}, {"mes": "May-26", "va": 538097.0}], "va_ranking": [{"gerente": "ICBC Investments Argentina S.A.U.S.G.F.C.I.", "va": 249414.0}, {"gerente": "Macro Fondos SGFCI SA", "va": 109202.0}, {"gerente": "CIA SEG MERCANTIL ANDINA SA", "va": 82164.0}, {"gerente": "Valiant Asset Management SGFCISAU", "va": 27200.0}, {"gerente": "Santander Rio Asset Management SGFCISA", "va": 21154.0}, {"gerente": "ANDINA ART SA", "va": 18880.0}, {"gerente": "Mariva Asset Management SAUSGFCI", "va": 7370.0}, {"gerente": "SBS Asset Management SASGFCI", "va": 2791.0}, {"gerente": "BACS Administradora de Activos SASGFCI", "va": 2756.0}, {"gerente": "Industrial Asset Management SGFCISA", "va": 2552.0}, {"gerente": "PROVINFONDOS S.A SGFCI", "va": 1826.0}, {"gerente": "Quiron Asset Management SA", "va": 1663.0}, {"gerente": "Allaria Ledesma Fondos Administrativos SGFCISA", "va": 1063.0}, {"gerente": "Balanz SGFCISAU", "va": 875.0}, {"gerente": "Ciudad Administradora de Activos S.A.U", "va": 581.0}, {"gerente": "Bull Market Asset Management SA", "va": 479.0}, {"gerente": "ORIGENES SEGUROS DE RETIRO SA", "va": 449.0}, {"gerente": "MEGA QM SA", "va": 227.0}, {"gerente": "IEB SA", "va": 192.0}, {"gerente": "Consultatio Asset Management SGFCISA", "va": 191.0}, {"gerente": "BAVSA Fondos S.A", "va": 174.0}, {"gerente": "Ualintec iNVERSIONES sausgfci", "va": 124.0}, {"gerente": "Bancor Fondos SGFCISAU", "va": 123.0}, {"gerente": "CMF Asset Management SAU", "va": 112.0}, {"gerente": "BBVA Asset Management Argentina S.A.U.S.G.F.C.I.", "va": 105.0}, {"gerente": "Adcap Asset Management SGFCISA", "va": 60.0}, {"gerente": "ConoSur S.G.F.C.I.S.A", "va": 53.0}, {"gerente": "Parakeet S.G.F.C.I.S.A", "va": 38.0}, {"gerente": "Wise Capital Asset Management SA", "va": 20.0}, {"gerente": "Cima SGFCISA", "va": 6.0}], "va_corpos": [{"cliente": "FIRST DATA CONO SUR SRL", "va": 4890.0}, {"cliente": "BUNGE ARGENTINA SA", "va": 1362.0}], "aranceles": [{"gerente": "Macro Fondos S.G.F.C.I.S.A.", "cau_mes": 22315.84, "cau_acum": 145512.95, "fut_mes": 2212.16, "fut_acum": 11799.74, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "RIGI VMOS SA", "cau_mes": 95191.04, "cau_acum": 95191.04, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "ICBC Investments Argentina S.A.U.S.G.F.C.I.", "cau_mes": 11681.2, "cau_acum": 58528.52, "fut_mes": 5764.29, "fut_acum": 14359.7, "acc_mes": 926.16, "acc_acum": 6740.56}, {"gerente": "Santander Rio Asset Management G.F.C.I.S.A.", "cau_mes": 2959.35, "cau_acum": 69755.38, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Balanz S.G.F.C.I.S.A.U.", "cau_mes": 7555.08, "cau_acum": 51088.53, "fut_mes": 252.51, "fut_acum": 1807.81, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Adcap Asset Management S.G.F.C.I.S.A.", "cau_mes": 5857.71, "cau_acum": 45533.61, "fut_mes": 0.0, "fut_acum": 155.33, "acc_mes": 152.38, "acc_acum": 1195.22}, {"gerente": "Max Capital \nAsset Management S.A.", "cau_mes": 3505.11, "cau_acum": 9866.4, "fut_mes": 3274.93, "fut_acum": 26159.31, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Industrial Asset Management S.G.F.C.I.S.A.", "cau_mes": 3455.94, "cau_acum": 6430.22, "fut_mes": 7026.92, "fut_acum": 24473.68, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Provinfondos S.A.S.G.F.C.I.", "cau_mes": 1977.19, "cau_acum": 15273.88, "fut_mes": 1042.37, "fut_acum": 1042.37, "acc_mes": 105.27, "acc_acum": 886.4}, {"gerente": "Lombard", "cau_mes": 3306.75, "cau_acum": 14209.77, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Mercado Pago Asset Managemet S.A.", "cau_mes": 0.0, "cau_acum": 12783.99, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Toronto", "cau_mes": 0.0, "cau_acum": 0.0, "fut_mes": 6090.91, "fut_acum": 11651.79, "acc_mes": 0.0, "acc_acum": 19.04}, {"gerente": "CMF Asset Management S.A.U.", "cau_mes": 1122.17, "cau_acum": 9262.61, "fut_mes": 102.37, "fut_acum": 102.37, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Ualintec Inversiones S.A.U.S.G.F.C.I.", "cau_mes": 1336.46, "cau_acum": 7121.96, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 85.96}, {"gerente": "Zofingen Investment S.A.", "cau_mes": 110.05, "cau_acum": 1255.5, "fut_mes": 2653.85, "fut_acum": 5867.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Ciudad Administradora de Activos S.A.U.", "cau_mes": 1271.51, "cau_acum": 5998.19, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Bull Market Asset Management S.A.", "cau_mes": 372.29, "cau_acum": 1446.74, "fut_mes": 121.66, "fut_acum": 2544.34, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Delta Asset Management S.A.", "cau_mes": 56.35, "cau_acum": 2084.87, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Bancor Fondos S.G.F.C.I.S.A.U.", "cau_mes": 955.33, "cau_acum": 1873.15, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Quiron Asset Management SA", "cau_mes": 9.96, "cau_acum": 71.91, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 231.03, "acc_acum": 1754.63}, {"gerente": "Consultatio Asset Management G.F.C.I.S.A.", "cau_mes": 201.93, "cau_acum": 1729.48, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "VALIANT", "cau_mes": 292.01, "cau_acum": 1710.25, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Parakeet S.G.F.C.I.S.A", "cau_mes": 366.6, "cau_acum": 1493.52, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Stonex Asset Management SA", "cau_mes": 352.38, "cau_acum": 1380.82, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "GALENO SEGUROS S.A.", "cau_mes": 0.0, "cau_acum": 0.0, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 1021.56}, {"gerente": "SBS Asset Management SASGFCI", "cau_mes": 0.0, "cau_acum": 0.0, "fut_mes": 400.7, "fut_acum": 893.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Supervielle \nAsset Management S.A.", "cau_mes": 0.0, "cau_acum": 0.0, "fut_mes": 605.01, "fut_acum": 605.01, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "First Capital Markets S.A.", "cau_mes": 0.0, "cau_acum": 552.37, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "Galicia \nAsset Management S.A.U.", "cau_mes": 0.0, "cau_acum": 540.88, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "IEB S.A.", "cau_mes": 39.34, "cau_acum": 297.47, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "ConoSur S.G.F.C.I.S.A", "cau_mes": 39.11, "cau_acum": 93.84, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "SACDE SOCIEDAD ARGENTINA DE CONSTRUCCION Y DESARROLLO ESTRATEGICO SA", "cau_mes": 77.85, "cau_acum": 77.85, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "NUEVO CHACO FONDOS S.A", "cau_mes": 0.0, "cau_acum": 31.84, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "SEVEN GESTION SAS", "cau_mes": 2.69, "cau_acum": 2.69, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "TANDEM CAPITAL S.A", "cau_mes": 76.91, "cau_acum": 0.0, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}, {"gerente": "FIRST DATA CONO SUR SRL", "cau_mes": 741.76, "cau_acum": 0.0, "fut_mes": 0.0, "fut_acum": 0.0, "acc_mes": 0.0, "acc_acum": 0.0}], "rofex_contratos": ["FUTDLR052026", "FUTDLR062026", "FUTDLR072026", "FUTDLR082026", "FUTDLR092026"], "rofex": [{"gerente": "Adcap", "contratos": [6466572000.0, 2761884000.0, 1389375000.0, 0.0, 0.0], "total": 10617831000.0}, {"gerente": "Allaria", "contratos": [-12895155000.0, -3909084000.0, -11335837500.0, -335812500.0, -114075000.0], "total": -28589964000.0}, {"gerente": "Axis", "contratos": [7457100000.0, 1577400000.0, 0.0, 450735000.0, 0.0], "total": 9485235000.0}, {"gerente": "Balanz", "contratos": [-5276250000.0, -11758800000.0, -292500000.0, 0.0, -912600000.0], "total": -18240150000.0}, {"gerente": "Bancor", "contratos": [-4221000000.0, -1864200000.0, 0.0, 0.0, 0.0], "total": -6085200000.0}, {"gerente": "BAVSA", "contratos": [-140700000.0, -803040000.0, -482625000.0, 0.0, 0.0], "total": -1426365000.0}, {"gerente": "CMA", "contratos": [0.0, -215100000.0, 0.0, 0.0, 0.0], "total": -215100000.0}, {"gerente": "Compass", "contratos": [-20061006000.0, -14291244000.0, -8775000000.0, -5970000000.0, -532350000.0], "total": -49629600000.0}, {"gerente": "Consultatio", "contratos": [-22512000000.0, 0.0, -7312500000.0, 0.0, 0.0], "total": -29824500000.0}, {"gerente": "Conosur", "contratos": [0.0, 150570000.0, 0.0, 0.0, 0.0], "total": 150570000.0}, {"gerente": "Delta", "contratos": [-10147284000.0, -1018140000.0, 0.0, 0.0, 0.0], "total": -11165424000.0}, {"gerente": "Dracma", "contratos": [0.0, -530580000.0, 0.0, 0.0, 0.0], "total": -530580000.0}, {"gerente": "First", "contratos": [-562800000.0, -3226500000.0, -3875625000.0, 0.0, 0.0], "total": -7664925000.0}, {"gerente": "Frances", "contratos": [15277206000.0, 0.0, 3305250000.0, 4031242500.0, 0.0], "total": 22613698500.0}, {"gerente": "Gainvest", "contratos": [-3798900000.0, -3154800000.0, 0.0, -5970000000.0, 0.0], "total": -12923700000.0}, {"gerente": "GMC", "contratos": [0.0, 0.0, 146250000.0, 0.0, 0.0], "total": 146250000.0}, {"gerente": "Galicia", "contratos": [2110500000.0, 15444180000.0, 6376500000.0, 2850675000.0, 0.0], "total": 26781855000.0}, {"gerente": "IAM", "contratos": [-12740385000.0, -3943500000.0, 0.0, -7014750000.0, -12540645000.0], "total": -36239280000.0}, {"gerente": "ICBC", "contratos": [16884000000.0, 0.0, 0.0, 0.0, 0.0], "total": 16884000000.0}, {"gerente": "IEB", "contratos": [-8016664077.0, 11185200000.0, 4387500000.0, 5970000000.0, 0.0], "total": 13526035923.0}, {"gerente": "Lombard", "contratos": [-5628000000.0, -5736000000.0, 0.0, 0.0, 0.0], "total": -11364000000.0}, {"gerente": "Mariva", "contratos": [422100000.0, 2039148000.0, 585000000.0, 0.0, 0.0], "total": 3046248000.0}, {"gerente": "Max", "contratos": [-16042614000.0, -8876460000.0, -570375000.0, 0.0, 0.0], "total": -25489449000.0}, {"gerente": "MegaQM", "contratos": [2814000000.0, 11658420000.0, 0.0, 0.0, 0.0], "total": 14472420000.0}, {"gerente": "Novus", "contratos": [178689000.0, 513372000.0, 0.0, 0.0, 136890000.0], "total": 828951000.0}, {"gerente": "Pellegrini", "contratos": [-27436500000.0, -45888000000.0, 0.0, 0.0, 0.0], "total": -73324500000.0}, {"gerente": "Pionero", "contratos": [20423055411.0, 8604000000.0, 2925000000.0, 0.0, 0.0], "total": 31952055411.0}, {"gerente": "Premier", "contratos": [-703500000.0, -2868000000.0, 0.0, 0.0, 0.0], "total": -3571500000.0}, {"gerente": "Provinfondos", "contratos": [0.0, 0.0, 0.0, 0.0, -7452900000.0], "total": -7452900000.0}, {"gerente": "Santander", "contratos": [20190450000.0, 35348100000.0, 2047500000.0, 1492500000.0, 0.0], "total": 59078550000.0}, {"gerente": "SBS", "contratos": [-48435975000.0, -33197100000.0, -166725000.0, 0.0, 0.0], "total": -81799800000.0}, {"gerente": "Schroder", "contratos": [-51631272000.0, -29397000000.0, 0.0, 0.0, 0.0], "total": -81028272000.0}, {"gerente": "Toronto", "contratos": [844200000.0, 0.0, 0.0, 0.0, 0.0], "total": 844200000.0}, {"gerente": "Zofingen", "contratos": [-8864100000.0, -788700000.0, 0.0, 0.0, 0.0], "total": -9652800000.0}, {"gerente": "Pos Comprada", "contratos": [93067872411.0, 89282274000.0, 21162375000.0, 14795152500.0, 136890000.0], "total": 210427899834.0}, {"gerente": "Pos Vendida", "contratos": [-259114105077.0, -171466248000.0, -32811187500.0, -19290562500.0, -21552570000.0], "total": -496218009000.0}], "cauciones": [{"fondo": "Pellegrini Renta Pesos", "gerente": "Nación", "aum": 1792107000000.0, "pct_cau": 0.12, "cau_ars": 215052840000.0, "opera_da": "No", "up5": 10752642000.0, "up10": 21505284000.0, "up20": 43010568000.0}, {"fondo": "Lombard Renta en Pesos", "gerente": "Patagonia", "aum": 1768449000000.0, "pct_cau": 0.12, "cau_ars": 212213880000.0, "opera_da": "Si", "up5": 10610694000.0, "up10": 21221388000.0, "up20": 42442776000.0}, {"fondo": "Premier Renta CP en Pesos", "gerente": "Supervielle", "aum": 957360000000.0, "pct_cau": 0.18, "cau_ars": 172324800000.0, "opera_da": "No", "up5": 8616240000.0, "up10": 17232480000.0, "up20": 34464960000.0}, {"fondo": "1822 Raices Ahorro Pesos", "gerente": "Provinfondos", "aum": 1634179000000.0, "pct_cau": 0.1, "cau_ars": 163417900000.0, "opera_da": "Si", "up5": 8170895000.0, "up10": 16341790000.0, "up20": 32683580000.0}, {"fondo": "Super Ahorro $", "gerente": "Santander", "aum": 5203537000000.0, "pct_cau": 0.08, "cau_ars": 416282960000.0, "opera_da": "Si", "up5": 20814148000.0, "up10": 41628296000.0, "up20": 83256592000.0}, {"fondo": "Delta Pesos", "gerente": "Delta", "aum": 1073297000000.0, "pct_cau": 0.06, "cau_ars": 64397820000.0, "opera_da": "Si", "up5": 3219891000.0, "up10": 6439782000.0, "up20": 12879564000.0}, {"fondo": "Alpha Pesos", "gerente": "ICBC", "aum": 2104983000000.0, "pct_cau": 0.19, "cau_ars": 399946770000.0, "opera_da": "Si", "up5": 19997338500.0, "up10": 39994677000.0, "up20": 79989354000.0}, {"fondo": "Pionero Pesos Plus", "gerente": "Pionero", "aum": 2963651000000.0, "pct_cau": 0.14, "cau_ars": 414911140000.00006, "opera_da": "Si", "up5": 20745557000.000004, "up10": 41491114000.00001, "up20": 82982228000.00002}, {"fondo": "FBA Renta Pesos", "gerente": "Francés", "aum": 3687663000000.0, "pct_cau": 0.07, "cau_ars": 258136410000.00003, "opera_da": "No", "up5": 12906820500.000002, "up10": 25813641000.000004, "up20": 51627282000.00001}, {"fondo": "Fima Premium", "gerente": "Galicia", "aum": 9078693000000.0, "pct_cau": 0.1, "cau_ars": 907869300000.0, "opera_da": "Si", "up5": 45393465000.0, "up10": 90786930000.0, "up20": 181573860000.0}, {"fondo": "Mercado Fondo", "gerente": "Mercado Libre", "aum": 7223852000000.0, "pct_cau": 0.13, "cau_ars": 939100760000.0, "opera_da": "No", "up5": 0.0, "up10": 0.0, "up20": 0.0}], "fx": 1420.0, "blotter": [{"fecha": "2025-04-08", "sales": "JD", "fondo": "BALANZ", "ticker": "TZXM7", "lado": "COMPRA", "resultado": 0, "notas": "SE PASO 120,50 POR 1B, EL PM CERRO POR OTRO LADO EN 121,25"}, {"fecha": "2025-04-09", "sales": "JD", "fondo": "ORIGENES", "ticker": "TZXD7", "lado": "COMPRA", "resultado": 0, "notas": "HABIA BID POR 600 M EN ,50. NO SE LOGRO LA OPERACIÓN PM LO VEIA EN 149,50"}, {"fecha": "2025-04-11", "sales": "JD", "fondo": "SANTANDER", "ticker": "T13F6", "lado": "COMPRA", "resultado": 0, "notas": "104,80 ME PASO EL TRADER, ENTRE CON 5 GUITAS Y NO SE LOGRO LA OPERACIÓN"}, {"fecha": "2025-04-21", "sales": "GGL", "fondo": "NOVUS", "ticker": "TZX25", "lado": "VENTA", "resultado": 0, "notas": "VENDIO EL PORTFOLIO EN 230,90 / JUAMPI NOS PASO 230,4"}, {"fecha": "2025-04-21", "sales": "GGL", "fondo": "AXIS", "ticker": "TZXO5", "lado": "VENTA", "resultado": null, "notas": "NO ESTAMOS FINOS PARA COTIZAR / JUAMPI"}, {"fecha": "2025-04-21", "sales": "JD", "fondo": "NOVUS", "ticker": "S30Y5", "lado": "COMPRA", "resultado": 0, "notas": "CERRO POR OTRO LADO EN 132,05, LE MEJORAMOS EN 132,03 PERO NO SE LOGRO OPERAR"}, {"fecha": "2025-04-22", "sales": "GGL", "fondo": "VALIANT", "ticker": "TZXD5", "lado": "VENTA", "resultado": null, "notas": "MISMO LADO, NO PUDIMOS MEJORAR, NO ENTRE CON NADA PORQ JUAMPI ME GUARDABA"}, {"fecha": "2025-04-22", "sales": "GGL", "fondo": "ADCAP", "ticker": "S29G5", "lado": "VENTA", "resultado": null, "notas": "NO ENTRAMOS 16:49, NO ENTRAMOS CON NADA, EL PORTFOLIO BUSCABA AREA 141"}, {"fecha": "2025-04-23", "sales": "GGL", "fondo": "AXIS", "ticker": "TZXO5", "lado": "VENTA", "resultado": null, "notas": "NO COTIZAMOS DIRECTAMENTE, NO TENEMOS OFFER COMPETITIVO"}, {"fecha": "2025-04-23", "sales": "SP ", "fondo": "PARAKEETS ", "ticker": "S28A5", "lado": "COMPRA", "resultado": null, "notas": "Cotice Ci , 130,269 Habia size, "}, {"fecha": "2025-04-23", "sales": "SP ", "fondo": "ZOFINGEN ", "ticker": "MEP ", "lado": "VENTA ", "resultado": null, "notas": "Cerro en otro lugar 1146 , la pantalla offer 1144 / 1145 al y gd  "}, {"fecha": "2025-04-23", "sales": "SP ", "fondo": "Consultatio ", "ticker": "TZX26 ", "lado": "VENTA ", "resultado": null, "notas": "Fran dejo el Firme en 251 ( NOBLEZA OBLIGA ERAN 16,35 hs ) No llegamos ni a poner offer "}, {"fecha": "2025-04-23", "sales": "GGL", "fondo": "BAVSA", "ticker": "S30S5", "lado": "VENTA", "resultado": null, "notas": "juampi nos paso 139,6 y cotice 139,55"}, {"fecha": "2025-04-23", "sales": "GGL", "fondo": "AXIS", "ticker": "TZV25", "lado": "VENTA", "resultado": null, "notas": "tomy nos pidio que no entraramos, portfolio nos pidio 1127, terminamos en 1122,5 y no se opero"}, {"fecha": "2025-04-24", "sales": "SP ", "fondo": "BAVSA ", "ticker": "S31O5", "lado": "VENTA ", "resultado": null, "notas": "\" Apa salado \" Para arrancar habia offer en ,75 Por 400 M "}, {"fecha": "2025-04-28", "sales": "SP ", "fondo": "TT ", "ticker": "Tzxm6 ", "lado": "COMPRA", "resultado": null, "notas": "Le pasaron 152,40 y 152,75"}, {"fecha": "2025-04-28", "sales": "SP ", "fondo": "PARAKEETS ", "ticker": "S16Y5 ", "lado": "Venta ", "resultado": null, "notas": "Consiguio mejor , no dice como "}, {"fecha": "2025-04-28", "sales": "JD", "fondo": "CIUDAD", "ticker": "S31L5", "lado": "COMPRA", "resultado": 0, "notas": "SE PASO MAL PRECIO, SE ARGUMENTA QUE ESTAMOS DEL MISMO LADO"}, {"fecha": "2025-04-30", "sales": "JD", "fondo": "CIUDAD", "ticker": "S30Y5", "lado": "COMPRA", "resultado": 0, "notas": "LEJOS CON EL PRIMER PRECIO, SE MEJORO LUEGO 5 GUITAS PERO IGUAL LEJOS DE PANTALLA"}, {"fecha": "2025-05-13", "sales": "JD", "fondo": "CIUDAD", "ticker": "S30S5", "lado": "VENTA", "resultado": 0, "notas": "LEJOS CON EL PRIMER PRECIO, SE MEJORO LUEGO 2 GUITAS PERO IGUAL LEJOS DE PANTALLA"}, {"fecha": "2025-05-15", "sales": "JD", "fondo": "BALANZ", "ticker": "Corpos DL, UVA", "lado": "COMPRA", "resultado": 0, "notas": "EL PM MOSTRO CORPOS NO PUDIMOS PAGAR NADA, EN DL TEMA DE FX Y TASA"}, {"fecha": "2025-05-19", "sales": "JD", "fondo": "PROV ART", "ticker": "Corpos Tamar <2026", "lado": "VENTA", "resultado": 0, "notas": "EL PM PIDIO CORPOS NO PUDIMOS MOSTRAR NADA DIRECTO, CRUZAR TAMPOCO"}, {"fecha": "2025-05-19", "sales": "JD", "fondo": "SANTANDER", "ticker": "TZXY5", "lado": "VENTA", "resultado": 0, "notas": "SE MANDO BLAST OFRECIENDOLO COMO MEJOR A S30Y5 Y LUEGO NO TENIAMOS VENTA EN CI"}, {"fecha": "2025-05-19", "sales": "JD", "fondo": "CIUDAD", "ticker": "S12S5", "lado": "VENTA", "resultado": 0, "notas": "NO SE PUDO VENDER EN CI, SOLO T+1 Y AL PM NO LE SERVIA"}, {"fecha": "2025-06-12", "sales": "JD", "fondo": "BALANZ", "ticker": "T13F6", "lado": "VENTA", "resultado": "-", "notas": "LEJOS DE PANTALLA, EL PRECIO NO FUE BUENO POR LA POSICIÓN DEL TRADER"}, {"fecha": "2025-06-12", "sales": "JD", "fondo": "BALANZ", "ticker": "TTM26", "lado": "VENTA", "resultado": "-", "notas": "EL PM VINO CON PRECIO DE PANTALLA, SE LE PASO ARRIBA NO CONVALIDO"}, {"fecha": "2025-06-18", "sales": "JD", "fondo": "SANTANDER", "ticker": "S15G5", "lado": "COMPRA", "resultado": "-", "notas": "PRECIO 12 GUITAS DEBAJO DEL BID DE PANTALLA"}, {"fecha": "2025-06-24", "sales": "GGL", "fondo": "DELTA", "ticker": "S15G5", "lado": "COMPRA", "resultado": null, "notas": "PIDIO QUE LE PAGARAMOS 140,06"}, {"fecha": "2025-06-25", "sales": "MR", "fondo": "SANTANDER", "ticker": "TTM26", "lado": "COMPRA", "resultado": null, "notas": "Le vendieron en 112 por otro lado"}, {"fecha": "2025-06-25", "sales": "MR", "fondo": "SANTANDER", "ticker": "S31O5", "lado": "COMPRA", "resultado": null, "notas": "Vino con precio, no pudimos armarlo"}, {"fecha": "2025-06-25", "sales": "MR", "fondo": "Pellegrini", "ticker": "TZXM7", "lado": "COMPRA", "resultado": null, "notas": "Perdimos cruzarlo con consultatio que nos daba en 137,35"}, {"fecha": "2025-06-27", "sales": "GGL", "fondo": "CHACO", "ticker": "S15G5", "lado": "COMPRA", "resultado": null, "notas": "No convalido precio porq dijo que estaba cara en curva "}, {"fecha": "2025-07-01", "sales": "JD", "fondo": "ALLARIA", "ticker": "S10N5", "lado": "VENTA", "resultado": null, "notas": "NO SE PUDO VENDER EN CI, SOLO T+1 Y AL PM NO LE SERVIA"}, {"fecha": "2025-07-02", "sales": "GGL", "fondo": "DELTA", "ticker": "S29Y6", "lado": "COMPRA", "resultado": null, "notas": "le cotizacion al portfolio que le pagaban 99,25 cuanto nosotros pagabamos 99,18"}, {"fecha": "2025-07-03", "sales": "GGL", "fondo": "UALINTEC", "ticker": "T13F6", "lado": "COMPRA", "resultado": null, "notas": "Paso de la cotizacion"}, {"fecha": "2025-07-03", "sales": "JD", "fondo": "ALLARIA", "ticker": "S29G5", "lado": "VENTA", "resultado": 0, "notas": "NO SE PUDO VENDER EN CI, SOLO T+1 Y AL PM NO LE SERVIA"}, {"fecha": "2025-07-07", "sales": "SP ", "fondo": "PARAKEETS ", "ticker": "TTJ26", "lado": "VENTA", "resultado": null, "notas": "Me meti en 111,10 y paso ( 0,10 de Va ) "}, {"fecha": "2025-07-07", "sales": "JD", "fondo": "ALLARIA", "ticker": "T30YP", "lado": "COMPRA", "resultado": "-", "notas": "ME METI CON 107,45 Y EL PM NO CONVALIDO, TAMPOCO CONVALIDADA 107,50 QUERIA 107,55"}, {"fecha": "2025-07-07", "sales": "SP ", "fondo": "MAX", "ticker": "TZXM6", "lado": "COMPRA", "resultado": null, "notas": "ME METI CON 0,5 GUITAS y PASO "}, {"fecha": "2025-07-07", "sales": "SP ", "fondo": "ONE", "ticker": "TZXD6", "lado": "VENTA", "resultado": null, "notas": "ME METI CON 0,5 GUITAS y PASO "}, {"fecha": "2025-07-07", "sales": "MR", "fondo": "SANTANDER", "ticker": "S31O5", "lado": "COMPRA", "resultado": null, "notas": "Vino con precio 121, no pudimos armarlo"}, {"fecha": "2025-07-07", "sales": "MR", "fondo": "BHN", "ticker": "BPY26", "lado": "Venta", "resultado": null, "notas": "no pudimos cotizar"}, {"fecha": "2025-07-07", "sales": "JD", "fondo": "ALLARIA", "ticker": "TTM26", "lado": "VENTA", "resultado": "-", "notas": "QUISE ENTRAR CON 5 GUITAS, EL PM NO CONVALIDO, TERMINO SALIENDO AL PX DEL TRADER"}, {"fecha": "2025-07-07", "sales": "MR", "fondo": "La Mercantil", "ticker": "TZXD7", "lado": "Venta", "resultado": null, "notas": "cotizacion vita 170,75, fui con 5 de va y no convalido"}, {"fecha": "2025-07-07", "sales": "MR", "fondo": "La Mercantil", "ticker": "TZXD7", "lado": "Venta", "resultado": null, "notas": "opero"}, {"fecha": "2025-07-10", "sales": "JD", "fondo": "BALANZ", "ticker": "TZXM7", "lado": "VENTA", "resultado": "-", "notas": "ERA UN SWAP CERRADO, NO SE LOGRO OPERAR, EL PM LO CERROR POR OTRO LADO EN 189,25 Y 137,70"}, {"fecha": "2025-07-10", "sales": "JD", "fondo": "BALANZ", "ticker": "TZXD6", "lado": "COMPRA", "resultado": "-", "notas": "ERA UN SWAP CERRADO, NO SE LOGRO OPERAR, EL PM LO CERROR POR OTRO LADO EN 189,25 Y 137,70"}, {"fecha": "2025-07-10", "sales": "MR", "fondo": "BHN", "ticker": "BPY26", "lado": "Venta", "resultado": null, "notas": "Pidio offer, no pudimos cotizar"}, {"fecha": "2025-07-10", "sales": "JD", "fondo": "DELTA", "ticker": "S10N5", "lado": "COMPRA", "resultado": "-", "notas": "PRECIO DEL TRADER .94 LE METI UNA GUITA Y NO SALIO, IGUAL EL PM VENDIO POR OTRO LADO EN 110.95"}, {"fecha": "2025-07-10", "sales": "MR", "fondo": "Pionero", "ticker": "GD41", "lado": "Venta", "resultado": null, "notas": "No opero"}, {"fecha": "2025-07-10", "sales": "MR", "fondo": "Pionero", "ticker": "T30E6", "lado": "COMPRA", "resultado": null, "notas": "119,90 precio trader, si opero"}, {"fecha": "2025-07-10", "sales": "MR", "fondo": "Pionero", "ticker": "T30J6", "lado": "COMPRA", "resultado": null, "notas": "119,85 precio trader, si oper"}, {"fecha": "2025-07-10", "sales": "MR", "fondo": "SANTANDER", "ticker": "TZXO5", "lado": "Venta", "resultado": null, "notas": "121,10 precio trader, si opero"}, {"fecha": "2025-07-11", "sales": "MR", "fondo": "SANTANDER", "ticker": "TZXO5", "lado": "Venta", "resultado": null, "notas": "119,95 pagaba el cliente, no pudimos cotizar, mismo lado"}, {"fecha": "2025-07-11", "sales": "JD", "fondo": "ALLARIA", "ticker": "TZV26", "lado": "VENTA", "resultado": "-", "notas": "NO SE PUDO COTIZAR, NO ESTABAMOS CON ESO"}, {"fecha": "2025-07-14", "sales": "GGL", "fondo": "AXIS", "ticker": "D3105", "lado": "COMPRA", "resultado": null, "notas": "el cliente me pidio que le pague 1266, vita me cotizo 1265 y no se hizo"}, {"fecha": "2025-07-14", "sales": "GGL", "fondo": "AXIS", "ticker": "D16E6", "lado": "COMPRA", "resultado": null, "notas": "No gusto la cotizacion, me pidio que le cotice D31O5"}, {"fecha": "2025-07-14", "sales": "SP ", "fondo": "TT ", "ticker": "S15G5", "lado": "venta", "resultado": null, "notas": "No tenia, mismo lado recien ,15"}, {"fecha": "2025-07-14", "sales": "SP ", "fondo": "PIONERO ", "ticker": "s31l5", "lado": "COMPRA", "resultado": null, "notas": ",15 buscaba y opero "}, {"fecha": "2025-07-14", "sales": "SP ", "fondo": "PARAKEETS ", "ticker": "S15G5", "lado": "venta", "resultado": null, "notas": "143,16 Me meti , buscaban ,12"}], "arancel_caucion_usd": {"up5": 15041.73, "up10": 30083.45, "up20": 60166.91}};
+const LS_KEY = 'da_panel_state_v1';
+
+// ---- persistence layer ----
+function loadState(){
+  try{
+    const raw = localStorage.getItem(LS_KEY);
+    if(raw){ const s=JSON.parse(raw); if(s && s.current) return s; }
+  }catch(e){}
+  return { current: SEED, history: [], baseLabel: 'May-26' };
+}
+function saveState(){ try{ localStorage.setItem(LS_KEY, JSON.stringify(STATE)); }catch(e){ alert('No se pudo guardar en localStorage: '+e.message); } }
+let STATE = loadState();
+let D = STATE.current;
+const FX = D.fx;
+document.getElementById('fxref').textContent = FX.toLocaleString('es-AR');
+
+const fUSD = n => '$'+Math.round(n).toLocaleString('es-AR');
+const fUSDk = n => { const a=Math.abs(n); if(a>=1e6) return '$'+(n/1e6).toFixed(2)+'M'; if(a>=1e3) return '$'+(n/1e3).toFixed(1)+'k'; return '$'+Math.round(n); };
+const fARS = n => { const a=Math.abs(n); if(a>=1e9) return (n/1e9).toFixed(1)+' bn'; if(a>=1e6) return (n/1e6).toFixed(0)+' M'; return n.toLocaleString('es-AR'); };
+const fPct = n => (n*100).toFixed(1)+'%';
+
+// ---- normalize gerente names for cross-file matching ----
+const norm = s => (s||'').toLowerCase().replace(/s\.?g\.?f\.?c\.?i\.?s?\.?a?\.?u?\.?/g,'').replace(/asset management|investments?|fondos|s\.?a\.?u?\.?|g\.?f\.?c\.?i\.?/g,'').replace(/[^a-z]/g,'').trim();
+
+function arTot(a){return a.cau_acum+a.fut_acum+a.acc_acum;}
+function arMes(a){return a.cau_mes+a.fut_mes+a.acc_mes;}
+
+let idx={}, GER=[], TOTAL_AR=0, evo=[];
+
+function renderAll(){
+D = STATE.current;
+evo = D.va_evolucion;
+TOTAL_AR = D.aranceles.reduce((s,a)=>s+arTot(a),0);
+
+// build unified gerente index
+idx = {};
+D.aranceles.forEach(a=>{const k=norm(a.gerente); idx[k]=idx[k]||{nombre:a.gerente,key:k}; idx[k].ar=a;});
+D.va_ranking.forEach(v=>{const k=norm(v.gerente); idx[k]=idx[k]||{nombre:v.gerente,key:k}; idx[k].va=v.va;});
+D.rofex.forEach(r=>{const k=norm(r.gerente); if(idx[k]){idx[k].rofex=r;} else {idx[k]={nombre:r.gerente,key:k,rofex:r};}});
+GER = Object.values(idx);
+
+/* ============ OVERVIEW ============ */
+const vaLast = evo[evo.length-1].va, vaPrev = evo.length>1?evo[evo.length-2].va:evo[0].va;
+const vaDelta = (vaLast-vaPrev)/vaPrev;
+const lastMes = evo[evo.length-1].mes;
+const top3ar = [...D.aranceles].sort((a,b)=>arTot(b)-arTot(a)).slice(0,3).reduce((s,a)=>s+arTot(a),0);
+const conc = top3ar/TOTAL_AR;
+const netRofex = D.rofex.reduce((s,r)=>s+r.total,0);
+
+document.getElementById('kpis').innerHTML = [
+  ['VA total · '+lastMes, fUSDk(vaLast), `<span class="${vaDelta>=0?'up':'down'}">${vaDelta>=0?'▲':'▼'} ${fPct(Math.abs(vaDelta))} vs mes ant.</span>`, ''],
+  ['Arancel acum 2026', fUSDk(TOTAL_AR), `${D.aranceles.length} gerentes activos`, 'g'],
+  ['Concentración top 3', fPct(conc), 'del arancel total', 'p'],
+  ['Posición neta Rofex', fARS(netRofex)+' ARS', netRofex>=0?'<span class="up">neto largo</span>':'<span class="down">neto corto</span>', 'b'],
+].map(([l,v,d,c])=>`<div class="kpi ${c}"><div class="lbl">${l}</div><div class="val">${v}</div><div class="delta">${d}</div></div>`).join('');
+
+// VA line chart
+(function(){
+  const W=560,H=200,pad=34;
+  const vals=evo.map(e=>e.va), max=Math.max(...vals), min=Math.min(...vals);
+  const x=i=>pad+i*(W-pad-10)/(evo.length-1);
+  const y=v=>H-pad-(v-min)/(max-min)*(H-pad-15);
+  let pts=evo.map((e,i)=>`${x(i)},${y(e.va)}`).join(' ');
+  let area=`${pad},${H-pad} `+pts+` ${x(evo.length-1)},${H-pad}`;
+  let dots=evo.map((e,i)=>`<circle cx="${x(i)}" cy="${y(e.va)}" r="2.5" fill="var(--amber)"/>`).join('');
+  let lbls=evo.map((e,i)=> i%2===0?`<text x="${x(i)}" y="${H-12}" fill="var(--dim)" font-size="8" text-anchor="middle">${e.mes}</text>`:'').join('');
+  document.getElementById('vaChart').innerHTML=`<svg viewBox="0 0 ${W} ${H}">
+    <polygon points="${area}" fill="url(#g)"/>
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--amber)" stop-opacity=".25"/><stop offset="1" stop-color="var(--amber)" stop-opacity="0"/></linearGradient></defs>
+    <polyline points="${pts}" fill="none" stroke="var(--amber)" stroke-width="2"/>
+    ${dots}${lbls}
+    <text x="${x(evo.length-1)}" y="${y(vaLast)-8}" fill="var(--amber)" font-size="10" text-anchor="end" font-weight="700">${fUSDk(vaLast)}</text>
+  </svg>`;
+})();
+
+// mix donut
+(function(){
+  const cau=D.aranceles.reduce((s,a)=>s+a.cau_acum,0);
+  const fut=D.aranceles.reduce((s,a)=>s+a.fut_acum,0);
+  const acc=D.aranceles.reduce((s,a)=>s+a.acc_acum,0);
+  const tot=cau+fut+acc;
+  const segs=[['var(--amber)',cau,'Caución'],['var(--blue)',fut,'Futuros'],['var(--purple)',acc,'Acciones']];
+  let off=0, R=70, C=2*Math.PI*R, cir='';
+  segs.forEach(([col,v])=>{const frac=v/tot; cir+=`<circle cx="100" cy="100" r="${R}" fill="none" stroke="${col}" stroke-width="26" stroke-dasharray="${frac*C} ${C}" stroke-dashoffset="${-off*C}" transform="rotate(-90 100 100)"/>`; off+=frac;});
+  document.getElementById('mixChart').innerHTML=`<svg viewBox="0 0 200 200" style="max-width:220px;margin:0 auto">${cir}
+    <text x="100" y="96" fill="var(--txt)" font-size="15" font-weight="700" text-anchor="middle">${fUSDk(tot)}</text>
+    <text x="100" y="112" fill="var(--muted)" font-size="9" text-anchor="middle">arancel total</text></svg>`;
+})();
+
+function barList(el, rows, fmt, color){
+  const max=Math.max(...rows.map(r=>r.v));
+  document.getElementById(el).innerHTML='<table>'+rows.map(r=>`<tr>
+    <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.n}</td>
+    <td class="bar-cell num" style="width:120px"><div class="bar-bg" style="width:${r.v/max*100}%;background:${color}"></div><span>${fmt(r.v)}</span></td>
+  </tr>`).join('')+'</table>';
+}
+barList('topAr', [...D.aranceles].sort((a,b)=>arTot(b)-arTot(a)).slice(0,10).map(a=>({n:a.gerente,v:arTot(a)})), fUSDk, 'rgba(255,176,0,.18)');
+barList('topVa', [...D.va_ranking].sort((a,b)=>b.va-a.va).slice(0,10).map(v=>({n:v.gerente,v:v.va})), fUSDk, 'rgba(38,208,124,.15)');
+
+/* ============ RANKING ============ */
+let sortK='ar_acum', sortDir=-1;
+function rankRows(){
+  return GER.map(g=>({
+    gerente:g.nombre,
+    va:g.va||0,
+    ar_mes:g.ar?arMes(g.ar):0,
+    ar_acum:g.ar?arTot(g.ar):0,
+    part:g.ar?arTot(g.ar)/TOTAL_AR:0,
+    rofex:g.rofex?g.rofex.total:0
+  })).filter(r=>r.va||r.ar_acum||r.rofex);
+}
+function drawRank(){
+  const rows=rankRows().sort((a,b)=> (typeof a[sortK]==='string'? a[sortK].localeCompare(b[sortK]):a[sortK]-b[sortK])*sortDir);
+  const maxAr=Math.max(...rows.map(r=>r.ar_acum));
+  document.querySelector('#masterTbl tbody').innerHTML=rows.map(r=>`<tr>
+    <td style="max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${r.gerente}</td>
+    <td class="num">${r.va?fUSDk(r.va):'<span style="color:var(--dim)">—</span>'}</td>
+    <td class="num">${r.ar_mes?fUSDk(r.ar_mes):'—'}</td>
+    <td class="bar-cell num"><div class="bar-bg" style="width:${r.ar_acum/maxAr*100}%"></div><span>${r.ar_acum?fUSDk(r.ar_acum):'—'}</span></td>
+    <td class="num">${r.part?fPct(r.part):'—'}</td>
+    <td class="num ${r.rofex>0?'up':r.rofex<0?'down':''}">${r.rofex?fARS(r.rofex):'—'}</td>
+  </tr>`).join('');
+}
+document.querySelectorAll('#masterTbl th').forEach(th=>th.onclick=()=>{const k=th.dataset.k; if(sortK===k)sortDir*=-1; else{sortK=k;sortDir=-1;} drawRank();});
+drawRank();
+
+/* ============ FICHA 360 ============ */
+const sel=document.getElementById('gSel');
+const fichaList=GER.filter(g=>g.ar||g.va||g.rofex).sort((a,b)=>(b.ar?arTot(b.ar):0)-(a.ar?arTot(a.ar):0));
+sel.innerHTML=fichaList.map(g=>`<option value="${g.key}">${g.nombre}</option>`).join('');
+function drawFicha(key){
+  const g=idx[key]; if(!g)return;
+  const a=g.ar, r=g.rofex;
+  const blot=D.blotter.filter(b=> b.fondo && norm(b.fondo)===key).slice(0,12);
+  let prodRows = a?[['Caución',a.cau_mes,a.cau_acum,'var(--amber)'],['Futuros',a.fut_mes,a.fut_acum,'var(--blue)'],['Acciones',a.acc_mes,a.acc_acum,'var(--purple)']]:[];
+  let rofexRows = r? D.rofex_contratos.map((c,i)=>[c,r.contratos[i]]).filter(x=>x[1]!==0):[];
+  document.getElementById('fichaBody').innerHTML=`
+  <div class="fichaGrid">
+    <div>
+      <div class="card">
+        <h3>${g.nombre}</h3>
+        <div class="mini"><span class="k">Valores Administrados</span><span class="v">${g.va?fUSD(g.va):'—'}</span></div>
+        <div class="mini"><span class="k">Arancel mes</span><span class="v">${a?fUSD(arMes(a)):'—'}</span></div>
+        <div class="mini"><span class="k">Arancel acum 2026</span><span class="v">${a?fUSD(arTot(a)):'—'}</span></div>
+        <div class="mini"><span class="k">Participación arancel</span><span class="v">${a?fPct(arTot(a)/TOTAL_AR):'—'}</span></div>
+        <div class="mini"><span class="k">Posición neta Rofex</span><span class="v ${r&&r.total>0?'up':r&&r.total<0?'down':''}">${r?fARS(r.total)+' ARS':'sin posición'}</span></div>
+      </div>
+      <div class="card">
+        <h3>Arancel por producto <span class="note">mes / acum · USD</span></h3>
+        ${prodRows.length?`<table><thead><tr><th>Producto</th><th>Mes</th><th>Acum 2026</th></tr></thead><tbody>${prodRows.map(p=>`<tr><td><i style="display:inline-block;width:8px;height:8px;background:${p[3]};border-radius:2px;margin-right:6px"></i>${p[0]}</td><td class="num">${p[1]?fUSDk(p[1]):'—'}</td><td class="num">${p[2]?fUSDk(p[2]):'—'}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Sin aranceles registrados</div>'}
+      </div>
+    </div>
+    <div>
+      <div class="card">
+        <h3>Posición Rofex por vencimiento</h3>
+        ${rofexRows.length?`<table><thead><tr><th>Contrato</th><th>Nocional ARS</th></tr></thead><tbody>${rofexRows.map(x=>`<tr><td>${x[0]}</td><td class="num ${x[1]>0?'up':'down'}">${fARS(x[1])}</td></tr>`).join('')}</tbody></table>`:'<div class="empty">Sin posición en futuros</div>'}
+      </div>
+      <div class="card">
+        <h3>Blotter de operaciones <span class="note">últimas registradas</span></h3>
+        ${blot.length?`<div class="scroll"><table><thead><tr><th>Fecha</th><th>Tk</th><th>Lado</th><th style="text-align:left">Nota</th></tr></thead><tbody>${blot.map(b=>`<tr><td>${b.fecha}</td><td>${b.ticker||'—'}</td><td>${b.lado||'—'}</td><td style="text-align:left"><div class="notes" title="${(b.notas||'').replace(/"/g,'')}">${b.notas||'—'}</div></td></tr>`).join('')}</tbody></table></div>`:'<div class="empty">Sin operaciones en el blotter para este gerente</div>'}
+      </div>
+    </div>
+  </div>`;
+}
+sel.onchange=()=>{localStorage.setItem('da_ger',sel.value);drawFicha(sel.value);};
+const savedG=localStorage.getItem('da_ger');
+if(savedG && idx[savedG]){sel.value=savedG;}
+drawFicha(sel.value);
+
+/* ============ CAUCION ============ */
+const cau=D.cauciones;
+const au=D.arancel_caucion_usd;
+document.getElementById('cauKpis').innerHTML=[
+  ['Fondos en scope', cau.length, 'MM ARS · AUM > $1bn','b'],
+  ['Ya operan c/DA', cau.filter(c=>c.opera_da.toLowerCase().includes('si')).length+' / '+cau.length, 'cobertura actual','g'],
+  ['Arancel incremental 5%', fUSD(au.up5), 'anualizado · USD',''],
+  ['Arancel incremental 20%', fUSD(au.up20), 'techo del escenario','p'],
+].map(([l,v,d,c])=>`<div class="kpi ${c}"><div class="lbl">${l}</div><div class="val">${v}</div><div class="delta">${d}</div></div>`).join('');
+
+(function(){
+  const rows=[...cau].sort((a,b)=>b.up20-a.up20);
+  const max=Math.max(...rows.map(r=>r.up20));
+  const W=620,bh=22,gap=10,H=rows.length*(bh+gap)+20;
+  let svg=`<svg viewBox="0 0 ${W} ${H}">`;
+  rows.forEach((r,i)=>{
+    const yy=i*(bh+gap)+6;
+    const w5=r.up5/max*(W-180), w10=r.up10/max*(W-180), w20=r.up20/max*(W-180);
+    svg+=`<text x="0" y="${yy+15}" fill="var(--muted)" font-size="10">${r.fondo.slice(0,22)}</text>`;
+    svg+=`<rect x="170" y="${yy}" width="${w20}" height="${bh}" fill="var(--amber2)" opacity=".35" rx="2"/>`;
+    svg+=`<rect x="170" y="${yy}" width="${w10}" height="${bh}" fill="var(--amber)" opacity=".55" rx="2"/>`;
+    svg+=`<rect x="170" y="${yy}" width="${w5}" height="${bh}" fill="var(--green)" rx="2"/>`;
+    svg+=`<text x="${175+w20}" y="${yy+15}" fill="var(--muted)" font-size="9">${fARS(r.up20)}</text>`;
+  });
+  svg+='</svg>';
+  document.getElementById('cauChart').innerHTML=svg;
+})();
+document.querySelector('#cauTbl tbody').innerHTML=[...cau].sort((a,b)=>b.aum-a.aum).map(c=>{
+  const si=c.opera_da.toLowerCase().includes('si');
+  return `<tr><td>${c.fondo}</td><td style="color:var(--muted)">${c.gerente}</td><td class="num">${(c.aum/1e9).toFixed(0)}</td><td class="num">${fPct(c.pct_cau)}</td><td class="num">${(c.cau_ars/1e9).toFixed(0)}</td><td><span class="pill ${si?'si':'no'}">${si?'SÍ':'NO'}</span></td></tr>`;
+}).join('');
+
+/* ============ ROFEX ============ */
+const rf=D.rofex.filter(r=>r.total!==0);
+const largos=rf.filter(r=>r.total>0).reduce((s,r)=>s+r.total,0);
+const cortos=rf.filter(r=>r.total<0).reduce((s,r)=>s+r.total,0);
+document.getElementById('rofexKpis').innerHTML=[
+  ['Gerentes con posición', rf.length, 'en futuros DLR','b'],
+  ['Total largo', fARS(largos)+' ARS', rf.filter(r=>r.total>0).length+' gerentes','g'],
+  ['Total corto', fARS(cortos)+' ARS', rf.filter(r=>r.total<0).length+' gerentes','p'],
+  ['Posición neta', fARS(largos+cortos)+' ARS', (largos+cortos)>=0?'sesgo largo':'sesgo corto',''],
+].map(([l,v,d,c])=>`<div class="kpi ${c}"><div class="lbl">${l}</div><div class="val" style="font-size:18px">${v}</div><div class="delta">${d}</div></div>`).join('');
+
+(function(){
+  const rows=[...rf].sort((a,b)=>b.total-a.total);
+  const max=Math.max(...rows.map(r=>Math.abs(r.total)));
+  const W=620,bh=15,gap=4,H=rows.length*(bh+gap)+10, mid=W*0.42;
+  let svg=`<svg viewBox="0 0 ${W} ${H}"><line x1="${mid}" y1="0" x2="${mid}" y2="${H}" stroke="var(--border)"/>`;
+  rows.forEach((r,i)=>{
+    const yy=i*(bh+gap)+4, w=Math.abs(r.total)/max*(W-mid-90);
+    if(r.total>0) svg+=`<rect x="${mid}" y="${yy}" width="${w}" height="${bh}" fill="var(--green)" opacity=".8" rx="1"/><text x="${mid+w+4}" y="${yy+11}" fill="var(--green)" font-size="8">${fARS(r.total)}</text>`;
+    else svg+=`<rect x="${mid-w}" y="${yy}" width="${w}" height="${bh}" fill="var(--red)" opacity=".8" rx="1"/><text x="${mid-w-4}" y="${yy+11}" fill="var(--red)" font-size="8" text-anchor="end">${fARS(r.total)}</text>`;
+    svg+=`<text x="4" y="${yy+11}" fill="var(--muted)" font-size="8">${r.gerente.slice(0,14)}</text>`;
+  });
+  svg+='</svg>';
+  document.getElementById('rofexChart').innerHTML=svg;
+})();
+// matrix
+(function(){
+  const head=document.querySelector('#rofexTbl thead tr');
+  head.innerHTML='<th>Gerente</th>';
+  D.rofex_contratos.forEach(c=>head.insertAdjacentHTML('beforeend',`<th>${c.replace('FUTDLR','').replace('2026','')}</th>`));
+  head.insertAdjacentHTML('beforeend','<th>Total</th>');
+  document.querySelector('#rofexTbl tbody').innerHTML=[...rf].sort((a,b)=>b.total-a.total).map(r=>`<tr>
+    <td>${r.gerente}</td>${r.contratos.map(v=>`<td class="num ${v>0?'up':v<0?'down':''}">${v?fARS(v):'·'}</td>`).join('')}
+    <td class="num ${r.total>0?'up':'down'}"><b>${fARS(r.total)}</b></td></tr>`).join('');
+})();
+
+renderHist();
+} // end renderAll
+
+/* ============ DATA ENGINE (SheetJS parsers) ============ */
+let staged = null;
+function sheetMatrix(ws){ return XLSX.utils.sheet_to_json(ws,{header:1,defval:null,raw:true}); }
+function toNum(v){ const f=parseFloat(v); return isNaN(f)?0:f; }
+
+function classify(wb){
+  const names=wb.SheetNames.join('|').toLowerCase();
+  if(names.includes('escenarios cauci')) return 'cauciones';
+  if(names.includes('consolidado total')||names.includes('aran ')) return 'consolidado';
+  if(names.includes('fut rofex')||names.includes('bajada cafci')) return 'rofex';
+  if(/va\s+\w+\s+20\d\d/.test(names)) return 'va';
+  return 'desconocido';
+}
+// Find the column index of a header value within the first rows (robust to leading-blank-column differences)
+function findCol(m, rowIdx, needle){
+  const row=m[rowIdx]||[];
+  for(let c=0;c<row.length;c++){ if(typeof row[c]==='string' && row[c].trim()===needle) return c; }
+  return -1;
+}
+function parseVA(wb){
+  const shs=wb.SheetNames.filter(n=>/^va /i.test(n));
+  const sheet=shs[shs.length-1];
+  const m=sheetMatrix(wb.Sheets[sheet]);
+  // locate the "Grupo Económico" header to anchor the institutional column
+  let hr=-1,gc=-1;
+  for(let i=0;i<Math.min(m.length,10);i++){ const c=findCol(m,i,'Grupo Económico'); if(c>=0){hr=i;gc=c;break;} }
+  if(gc<0){gc=1;hr=4;}
+  const vac=gc+1;
+  const evo=[], rank=[];
+  // evolution table: scan all rows for a "Total VA xxx" label and the number to its right
+  for(let i=0;i<m.length;i++){ const row=m[i]||[];
+    for(let c=0;c<row.length;c++){ const v=row[c];
+      if(typeof v==='string' && v.includes('Total VA') && row[c+1]!=null && typeof row[c+1]==='number'){
+        evo.push({mes:v.replace('Total VA ','').trim(), va:Math.round(toNum(row[c+1]))}); break; } } }
+  for(let i=hr+1;i<m.length;i++){
+    const n=m[i]&&m[i][gc], v=m[i]&&m[i][vac];
+    if(typeof n==='string' && !n.includes('Total') && v!=null && typeof v==='number')
+      rank.push({gerente:n.trim(), va:Math.round(toNum(v))});
+  }
+  return {va_evolucion:evo, va_ranking:rank, _vaSheet:sheet};
+}
+function parseConsolidado(wb){
+  const m=sheetMatrix(wb.Sheets['Consolidado Total']);
+  // anchor on the "Gerente" header row
+  let hr=-1,gc=-1;
+  for(let i=0;i<Math.min(m.length,12);i++){ const c=findCol(m,i,'Gerente'); if(c>=0){hr=i;gc=c;break;} }
+  if(gc<0){gc=1;hr=5;}
+  // columns after Gerente: [UltMes,%,Acum,%] x3 (Caución, Futuros, Acciones)
+  const seen={};
+  for(let i=hr+1;i<m.length;i++){
+    const g=m[i]&&m[i][gc];
+    if(typeof g!=='string'||g.trim()===''||g.includes('Total')) continue;
+    const b=gc; // base
+    const row={gerente:g.trim(),
+      cau_mes:toNum(m[i][b+1]),cau_acum:toNum(m[i][b+3]),
+      fut_mes:toNum(m[i][b+5]),fut_acum:toNum(m[i][b+7]),
+      acc_mes:toNum(m[i][b+9]),acc_acum:toNum(m[i][b+11])};
+    if(row.cau_acum+row.fut_acum+row.acc_acum+row.cau_mes+row.fut_mes+row.acc_mes===0) continue;
+    const k=row.gerente, t=row.cau_acum+row.fut_acum+row.acc_acum;
+    if(!seen[k]||t>seen[k][0]) seen[k]=[t,row];
+  }
+  return {aranceles:Object.values(seen).map(x=>x[1]).sort((a,b)=>(b.cau_acum+b.fut_acum+b.acc_acum)-(a.cau_acum+a.fut_acum+a.acc_acum))};
+}
+function parseRofex(wb){
+  const m=sheetMatrix(wb.Sheets['Consolidado']);
+  // anchor on "Gerente" header
+  let hr=-1,gc=-1;
+  for(let i=0;i<Math.min(m.length,8);i++){ const c=findCol(m,i,'Gerente'); if(c>=0){hr=i;gc=c;break;} }
+  if(gc<0){gc=1;hr=2;}
+  // contracts are the headers to the right of Gerente, until "Totales"
+  const hrow=m[hr]||[]; const contratos=[]; let totCol=-1;
+  for(let c=gc+1;c<hrow.length;c++){ const v=hrow[c];
+    if(typeof v==='string'){ if(v.trim().toLowerCase()==='totales'){totCol=c;break;} contratos.push(v.replace('Fut Rofex ','').trim()); } }
+  const cStart=gc+1, cEnd=totCol>0?totCol-1:gc+contratos.length;
+  const pos=[];
+  for(let i=hr+1;i<m.length;i++){
+    const g=m[i]&&m[i][gc];
+    if(typeof g!=='string'||g.trim()===''||g.includes('Total')) continue;
+    const cs=[]; for(let c=cStart;c<=cEnd;c++) cs.push(Math.round(toNum(m[i][c])));
+    let tot=totCol>0?toNum(m[i][totCol]):0; if(!tot) tot=cs.reduce((s,x)=>s+x,0);
+    if(cs.every(x=>x===0)&&tot===0) continue;
+    pos.push({gerente:g.trim(),contratos:cs,total:Math.round(tot)});
+  }
+  return {rofex_contratos:contratos, rofex:pos};
+}
+function parseCauciones(wb){
+  const m=sheetMatrix(wb.Sheets['Escenarios Caución']);
+  // anchor on "Fondo" header
+  let hr=-1,fc=-1;
+  for(let i=0;i<Math.min(m.length,12);i++){ const c=findCol(m,i,'Fondo'); if(c>=0){hr=i;fc=c;break;} }
+  if(fc<0){fc=1;hr=5;}
+  // find upside columns by header row labels "% 5 Upside" etc — fall back to fixed offsets from Fondo
+  const hrow=m[hr]||[];
+  let up5c=-1,up10c=-1,up20c=-1;
+  for(let c=0;c<hrow.length;c++){ const v=(hrow[c]||'').toString().toLowerCase();
+    if(v.includes('5')&&v.includes('upside'))up5c=c; if((v.includes('10'))&&v.includes('upside'))up10c=c; if(v.includes('20')&&v.includes('upside'))up20c=c; }
+  // gerente, aum, %caución, caución columns are sequential after Fondo
+  const gc=fc+1, aumc=fc+2, pctc=fc+3, cauc=fc+4, opc=fc+6;
+  if(up5c<0){up5c=fc+10;up10c=fc+11;up20c=fc+12;}
+  // FX is typically top-right; scan row 0 for the largest number
+  let fx=1420; const r0=m[0]||[]; for(let c=0;c<r0.length;c++){ if(typeof r0[c]==='number'&&r0[c]>500&&r0[c]<100000) fx=r0[c]; }
+  const cau=[];
+  for(let i=hr+1;i<m.length;i++){
+    const f=m[i]&&m[i][fc];
+    if(typeof f!=='string'||f.trim()==='') continue;
+    if(f.toLowerCase().includes('logros')||f.toLowerCase().includes('amenza')) break;
+    const aum=toNum(m[i][aumc]);
+    if(aum===0 && toNum(m[i][cauc])===0) continue;
+    cau.push({fondo:f.trim(), gerente:typeof m[i][gc]==='string'?m[i][gc]:'',
+      aum:aum, pct_cau:toNum(m[i][pctc]), cau_ars:toNum(m[i][cauc]),
+      opera_da:String(m[i][opc]||'').trim(),
+      up5:toNum(m[i][up5c]), up10:toNum(m[i][up10c]), up20:toNum(m[i][up20c])});
+  }
+  // arancel USD row: find label "Arancel USD" and read the three upside columns
+  let ar={up5:0,up10:0,up20:0};
+  for(let i=0;i<m.length;i++){ const row=m[i]||[];
+    for(let c=0;c<row.length;c++){ if(typeof row[c]==='string' && row[c].trim()==='Arancel USD'){
+      ar={up5:toNum(row[up5c]),up10:toNum(row[up10c]),up20:toNum(row[up20c])}; } } }
+  return {cauciones:cau, fx:fx, arancel_caucion_usd:ar};
+}
+function logLine(name, status, msg){
+  const cls=status==='ok'?'ok':status==='err'?'err':'wait';
+  const sym=status==='ok'?'✓':status==='err'?'✕':'…';
+  return `<div class="logrow"><span class="${cls}">${sym}</span><b>${name}</b> <span style="color:var(--muted)">${msg}</span></div>`;
+}
+async function handleFiles(files){
+  const log=document.getElementById('parseLog');
+  staged = JSON.parse(JSON.stringify(STATE.current));
+  let lines='', got={};
+  for(const f of files){
+    try{
+      const buf=await f.arrayBuffer();
+      const wb=XLSX.read(buf,{type:'array'});
+      const kind=classify(wb);
+      if(kind==='va'){ Object.assign(staged, parseVA(wb)); got.va=1; lines+=logLine(f.name,'ok','VA · '+staged._vaSheet); }
+      else if(kind==='consolidado'){ const p=parseConsolidado(wb); staged.aranceles=p.aranceles; got.con=1; lines+=logLine(f.name,'ok',p.aranceles.length+' gerentes'); }
+      else if(kind==='rofex'){ const p=parseRofex(wb); staged.rofex=p.rofex; staged.rofex_contratos=p.rofex_contratos; got.rof=1; lines+=logLine(f.name,'ok',p.rofex.length+' posiciones'); }
+      else if(kind==='cauciones'){ const p=parseCauciones(wb); staged.cauciones=p.cauciones; staged.fx=p.fx; staged.arancel_caucion_usd=p.arancel_caucion_usd; got.cau=1; lines+=logLine(f.name,'ok',p.cauciones.length+' fondos · FX '+p.fx); }
+      else lines+=logLine(f.name,'err','formato no reconocido');
+    }catch(e){ lines+=logLine(f.name,'err',e.message); }
+  }
+  const tags=[['va','VA'],['con','Consolidado'],['rof','Rofex'],['cau','Cauciones']].map(([k,n])=>`<span class="tag" style="${got[k]?'color:var(--green)':''}">${got[k]?'✓':'○'} ${n}</span>`).join(' ');
+  log.innerHTML=lines+'<div style="margin-top:8px">'+tags+'</div><div style="color:var(--muted);margin-top:6px;font-size:10px">Lo no cargado se mantiene del corte anterior. Poné una etiqueta y registrá.</div>';
+  document.getElementById('btnCommit').disabled=false;
+}
+function commitCut(){
+  if(!staged) return;
+  const label=document.getElementById('cortLabel').value.trim() || ('Corte '+(STATE.history.length+1));
+  const prev=STATE.current.va_evolucion;
+  const newEvo=staged.va_evolucion||prev;
+  const merged=[...prev];
+  newEvo.forEach(pt=>{ const ix=merged.findIndex(x=>x.mes===pt.mes); if(ix<0) merged.push(pt); else merged[ix]=pt; });
+  staged.va_evolucion=merged;
+  delete staged._vaSheet;
+  STATE.current=staged;
+  STATE.history.unshift({label, ts:new Date().toISOString(), snapshot:JSON.parse(JSON.stringify(staged))});
+  if(STATE.history.length>36) STATE.history.pop();
+  saveState(); staged=null;
+  document.getElementById('btnCommit').disabled=true;
+  document.getElementById('cortLabel').value='';
+  document.getElementById('parseLog').innerHTML='<div class="logrow"><span class="ok">✓</span> Corte <b>'+label+'</b> registrado.</div>';
+  renderAll();
+}
+function renderHist(){
+  const tb=document.querySelector('#histTbl tbody');
+  const emp=document.getElementById('histEmpty');
+  if(!STATE.history.length){ tb.innerHTML=''; emp.style.display='block'; return; }
+  emp.style.display='none';
+  tb.innerHTML=STATE.history.map((h,i)=>{
+    const s=h.snapshot;
+    const va=s.va_evolucion[s.va_evolucion.length-1].va;
+    const ar=s.aranceles.reduce((x,a)=>x+a.cau_acum+a.fut_acum+a.acc_acum,0);
+    const rofN=s.rofex.filter(r=>r.total!==0).length;
+    const d=new Date(h.ts);
+    return `<tr>
+      <td><b>${h.label}</b></td>
+      <td style="color:var(--muted)">${d.toLocaleDateString('es-AR')} ${d.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})}</td>
+      <td class="num">${fUSDk(va)}</td><td class="num">${fUSDk(ar)}</td>
+      <td class="num">${s.aranceles.length}</td><td class="num">${rofN}</td>
+      <td style="text-align:right"><button class="btn ghost" style="padding:4px 10px;font-size:11px" onclick="restoreCut(${i})">Cargar</button></td>
+    </tr>`;
+  }).join('');
+}
+function restoreCut(i){
+  const h=STATE.history[i]; if(!h) return;
+  STATE.current=JSON.parse(JSON.stringify(h.snapshot));
+  saveState(); renderAll();
+}
+function exportJSON(){
+  const blob=new Blob([JSON.stringify(STATE)],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(blob);
+  a.download='DA_Panel_historial_'+new Date().toISOString().slice(0,10)+'.json'; a.click();
+}
+function importJSON(file){
+  const r=new FileReader();
+  r.onload=()=>{ try{ const s=JSON.parse(r.result); if(!s.current) throw new Error('JSON inválido'); STATE=s; saveState(); renderAll(); alert('Historial importado: '+STATE.history.length+' cortes.'); }catch(e){ alert('Error: '+e.message); } };
+  r.readAsText(file);
+}
+function resetBase(){
+  if(!confirm('Esto borra el historial guardado y vuelve a los datos base. ¿Continuar?')) return;
+  STATE={current:SEED, history:[], baseLabel:'May-26'};
+  saveState(); renderAll();
+}
+const drop=document.getElementById('drop'), fileIn=document.getElementById('fileIn');
+drop.onclick=()=>fileIn.click();
+fileIn.onchange=e=>handleFiles([...e.target.files]);
+['dragover','dragenter'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.add('over');}));
+['dragleave'].forEach(ev=>drop.addEventListener(ev,e=>{e.preventDefault();drop.classList.remove('over');}));
+drop.addEventListener('drop',e=>{e.preventDefault();drop.classList.remove('over');handleFiles([...e.dataTransfer.files]);});
+document.getElementById('btnCommit').onclick=commitCut;
+document.getElementById('btnExport').onclick=exportJSON;
+document.getElementById('btnImport').onclick=()=>document.getElementById('importIn').click();
+document.getElementById('importIn').onchange=e=>{ if(e.target.files[0]) importJSON(e.target.files[0]); };
+document.getElementById('btnReset').onclick=resetBase;
+
+renderAll();
+
+/* ============ NAV ============ */
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>{
+  document.querySelectorAll('nav button').forEach(x=>x.classList.remove('active'));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('active'));
+  b.classList.add('active');
+  document.getElementById(b.dataset.v).classList.add('active');
+});
+</script>
+</body>
+</html>
